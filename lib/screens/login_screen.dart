@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:cheque_trans/screens/home_screen.dart';
 
 class LoginScreen extends StatelessWidget {
@@ -9,6 +11,21 @@ class LoginScreen extends StatelessWidget {
 
   bool isValidUsername(String username) {
     return RegExp(r'^[a-zA-Z0-9]+$').hasMatch(username);
+  }
+
+  Future<bool> loginUser(String username, String password) async {
+
+    final response = await http.post(
+      Uri.parse("http://192.168.18.7:8000/api/login/"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({
+        "username": username,
+        "password": password
+      }),
+    );
+
+    final data = jsonDecode(response.body);
+    return data["success"];
   }
 
   @override
@@ -46,22 +63,33 @@ class LoginScreen extends StatelessWidget {
 
             /// Login Button
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
 
-                    String username = usernameController.text.trim();
+                String username = usernameController.text.trim();
+                String password = passwordController.text.trim();
 
-                if (!isValidUsername(username)) {
+
+                if (!isValidUsername(username) || username.isEmpty || password.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Username cannot be empty")),
+                    const SnackBar(content: Text("Please enter valid username and password.")),
                   );
                   return;
                 }
 
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => HomeScreen(username: username)),
-                );
+                bool success = await loginUser(username, password);
+
+                  if (success) {
+                    // Only navigate if server says login is successful
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => HomeScreen(username: username)),
+                    );
+                  } else {
+                    // Show error
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Invalid username or password")),
+                    );
+                  }
               },
               child: const Text("Login"),
             ),
